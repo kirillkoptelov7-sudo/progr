@@ -1,0 +1,77 @@
+# progr
+qwertyuiop
+import tkinter as tk
+from tkinter import ttk
+
+def search_user():
+    # Логика поиска пользователя
+    pass
+
+# Создание окна
+root = tk.Tk()
+root.title("GitHub User Finder")
+
+# Поле ввода
+search_input = tk.Entry(root, width=40)
+search_input.pack(pady=20)
+
+# Кнопка поиска
+search_button = tk.Button(root, text="Search", command=search_user)
+search_button.pack(pady=20)
+
+# Результаты поиска
+results_list = ttk.Treeview(root)
+results_list.pack(fill='both', expand=True)
+
+root.mainloop()
+import requests
+import json
+
+def search_user():
+    query = search_input.get()
+    if not query:
+        tk.messagebox.showerror("Ошибка", "Поле поиска не должно быть пустым")
+        return
+    
+    # Поиск пользователя через GitHub API
+    url = f"https://api.github.com/users/{query}"
+    response = requests.get(url)
+    user_data = response.json()
+    
+    # Отображение результатов
+    results_list.delete(*results_list.get_children())
+    for item in user_data:
+        results_list.insert('', 'end', text=item)
+    
+    # Сохранение в избранное
+    favorites_path = 'favorites.json'
+    try:
+        with open(favorites_path, 'r') as file:
+            favorites = json.load(file)
+        if query in favorites:
+            tk.messagebox.showinfo("Пользователь добавлен в избранное", f"{query} уже в избранном")
+        else:
+            favorites.append(query)
+            with open(favorites_path, 'w') as file:
+                json.dump(favorites, file)
+            tk.messagebox.showinfo("Пользователь добавлен в избранное", f"{query} добавлен в избранное")
+    except FileNotFoundError:
+        favorites = []
+        with open(favorites_path, 'w') as file:
+            json.dump(favorites, file)
+        favorites.append(query)
+        # Игнорируемые файлы
+favorites.json
+# GitHub User Finder
+
+## Описание
+Приложение для поиска пользователей GitHub и сохранения их в избранное.
+
+## Как использовать API
+Для работы приложения необходимо иметь доступ к GitHub API.
+
+## Примеры использования
+1. Поиск пользователя:
+    - Введите имя пользователя в поле поиска и нажмите кнопку "Search".
+2. Сохранение в избранное:
+    - Если пользователь найден, его можно добавить в избранное, и он будет сохранен в файле `favorites.json`.

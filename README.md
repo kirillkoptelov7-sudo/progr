@@ -1,2 +1,0 @@
-# progr
-qwertyuiop

@@ -1,77 +1,147 @@
-# progr
-qwertyuiop
 import tkinter as tk
-from tkinter import ttk
-
-def search_user():
-    # Логика поиска пользователя
-    pass
-
-# Создание окна
-root = tk.Tk()
-root.title("GitHub User Finder")
-
-# Поле ввода
-search_input = tk.Entry(root, width=40)
-search_input.pack(pady=20)
-
-# Кнопка поиска
-search_button = tk.Button(root, text="Search", command=search_user)
-search_button.pack(pady=20)
-
-# Результаты поиска
-results_list = ttk.Treeview(root)
-results_list.pack(fill='both', expand=True)
-
-root.mainloop()
-import requests
+from tkinter import ttk, messagebox
 import json
+import os
+from datetime import datetime
 
-def search_user():
-    query = search_input.get()
-    if not query:
-        tk.messagebox.showerror("Ошибка", "Поле поиска не должно быть пустым")
-        return
-    
-    # Поиск пользователя через GitHub API
-    url = f"https://api.github.com/users/{query}"
-    response = requests.get(url)
-    user_data = response.json()
-    
-    # Отображение результатов
-    results_list.delete(*results_list.get_children())
-    for item in user_data:
-        results_list.insert('', 'end', text=item)
-    
-    # Сохранение в избранное
-    favorites_path = 'favorites.json'
-    try:
-        with open(favorites_path, 'r') as file:
-            favorites = json.load(file)
-        if query in favorites:
-            tk.messagebox.showinfo("Пользователь добавлен в избранное", f"{query} уже в избранном")
+class WeatherDiaryApp:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Weather Diary")
+        self.records = []
+        self.load_records()
+        self.setup_ui()
+
+    def setup_ui(self):
+        # Поля ввода
+        tk.Label(self.root, text="Дата (YYYY-MM-DD):").grid(row=0, column=0, padx=5, pady=5)
+        self.date_entry = tk.Entry(self.root)
+        self.date_entry.grid(row=0, column=1, padx=5, pady=5)
+
+        tk.Label(self.root, text="Температура (°C):").grid(row=1, column=0, padx=5, pady=5)
+        self.temp_entry = tk.Entry(self.root)
+        self.temp_entry.grid(row=1, column=1, padx=5, pady=5)
+
+        tk.Label(self.root, text="Описание погоды:").grid(row=2, column=0, padx=5, pady=5)
+        self.desc_entry = tk.Entry(self.root)
+        self.desc_entry.grid(row=2, column=1, padx=5, pady=5)
+
+        tk.Label(self.root, text="Осадки:").grid(row=3, column=0, padx=5, pady=5)
+        self.precip_var = tk.BooleanVar()
+        tk.Checkbutton(self.root, variable=self.precip_var).grid(row=3, column=1, sticky="w")
+
+        # Кнопка добавления
+        tk.Button(self.root, text="Добавить запись", command=self.add_record).grid(row=4, column=0, columnspan=2, pady=10)
+
+        # Таблица для отображения записей
+        self.tree = ttk.Treeview(self.root, columns=("Date", "Temp", "Desc", "Precip"), show="headings")
+        self.tree.heading("Date", text="Дата")
+        self.tree.heading("Temp", text="Температура")
+        self.tree.heading("Desc", text="Описание")
+        self.tree.heading("Precip", text="Осадки")
+        self.tree.grid(row=5, column=0, columnspan=2, padx=5, pady=5)
+
+        # Фильтры
+        tk.Label(self.root, text="Фильтр по дате:").grid(row=6, column=0, padx=5, pady=5)
+        self.filter_date_entry = tk.Entry(self.root)
+        self.filter_date_entry.grid(row=6, column=1, padx=5, pady=5)
+
+        tk.Label(self.root, text="Фильтр по температуре (>):").grid(row=7, column=0, padx=5, pady=5)
+        self.filter_temp_entry = tk.Entry(self.root)
+        self.filter_temp_entry.grid(row=7, column=1, padx=5, pady=5)
+
+        tk.Button(self.root, text="Применить фильтры", command=self.apply_filters).grid(row=8, column=0, columnspan=2, pady=10)
+
+        # Кнопки сохранения и загрузки
+        tk.Button(self.root, text="Сохранить в JSON", command=self.save_records).grid(row=9, column=0, pady=10)
+        tk.Button(self.root, text="Загрузить из JSON", command=self.load_records).grid(row=9, column=1, pady=10)
+
+        self.refresh_table()
+
+    def validate_input(self):
+        try:
+            date = datetime.strptime(self.date_entry.get(), "%Y-%m-%d")
+        except ValueError:
+            messagebox.showerror("Ошибка", "Неверный формат даты. Используйте YYYY-MM-DD.")
+            return False
+
+        try:
+            temp = float(self.temp_entry.get())
+        except ValueError:
+            messagebox.showerror("Ошибка", "Температура должна быть числом.")
+            return False
+
+        if not self.desc_entry.get():
+            messagebox.showerror("Ошибка", "Описание не может быть пустым.")
+            return False
+
+        return True
+
+    def add_record(self):
+        if not self.validate_input():
+            return
+
+        record = {
+            "date": self.date_entry.get(),
+            "temperature": float(self.temp_entry.get()),
+            "description": self.desc_entry.get(),
+            "precipitation": self.precip_var.get()
+        }
+        self.records.append(record)
+        self.refresh_table()
+        self.clear_entries()
+
+    def clear_entries(self):
+        self.date_entry.delete(0, tk.END)
+        self.temp_entry.delete(0, tk.END)
+        self.desc_entry.delete(0, tk.END)
+        self.precip_var.set(False)
+
+    def refresh_table(self):
+        for item in self.tree.get_children():
+            self.tree.delete(item)
+        for record in self.records:
+            self.tree.insert("", "end", values=(
+                record["date"],
+                f"{record['temperature']}°C",
+                record["description"],
+                "Да" if record["precipitation"] else "Нет"
+            ))
+
+    def apply_filters(self):
+        filtered_records = self.records
+        date_filter = self.filter_date_entry.get()
+        temp_filter = self.filter_temp_entry.get()
+
+        if date_filter:
+            filtered_records = [r for r in filtered_records if r["date"] == date_filter]
+        if temp_filter:
+            try:
+                temp_filter = float(temp_filter)
+                filtered_records = [r for r in filtered_records if r["temperature"] > temp_filter]
+            except ValueError:
+                messagebox.showerror("Ошибка", "Температура фильтра должна быть числом.")
+                return
+
+        self.records = filtered_records
+        self.refresh_table()
+
+    def save_records(self):
+        os.makedirs("data", exist_ok=True)
+        with open("data/weather_records.json", "w", encoding="utf-8") as f:
+            json.dump(self.records, f, ensure_ascii=False, indent=4)
+        messagebox.showinfo("Успех", "Записи сохранены в JSON.")
+
+    def load_records(self):
+        if os.path.exists("data/weather_records.json"):
+            with open("data/weather_records.json", "r", encoding="utf-8") as f:
+                self.records = json.load(f)
+            self.refresh_table()
+            messagebox.showinfo("Успех", "Записи загружены из JSON.")
         else:
-            favorites.append(query)
-            with open(favorites_path, 'w') as file:
-                json.dump(favorites, file)
-            tk.messagebox.showinfo("Пользователь добавлен в избранное", f"{query} добавлен в избранное")
-    except FileNotFoundError:
-        favorites = []
-        with open(favorites_path, 'w') as file:
-            json.dump(favorites, file)
-        favorites.append(query)
-        # Игнорируемые файлы
-favorites.json
-# GitHub User Finder
+            messagebox.showwarning("Предупреждение", "Файл с записями не найден.")
 
-## Описание
-Приложение для поиска пользователей GitHub и сохранения их в избранное.
-
-## Как использовать API
-Для работы приложения необходимо иметь доступ к GitHub API.
-
-## Примеры использования
-1. Поиск пользователя:
-    - Введите имя пользователя в поле поиска и нажмите кнопку "Search".
-2. Сохранение в избранное:
-    - Если пользователь найден, его можно добавить в избранное, и он будет сохранен в файле `favorites.json`.
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = WeatherDiaryApp(root)
+    root.mainloop()
